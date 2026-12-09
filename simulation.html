@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Traffic Light Controller — Real Simulation (VLSI Minor Project 01)</title>
+<style>
+  * { font-family: 'Segoe UI', Arial, sans-serif; box-sizing: border-box; }
+  body { background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+  h1 { text-align: center; color: #38bdf8; margin-bottom: 4px; }
+  .sub { text-align: center; color: #94a3b8; margin-bottom: 20px; font-size: 14px; }
+  .tabs { text-align: center; margin-bottom: 16px; }
+  .tab-btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 15px; margin: 0 4px; }
+  .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .layout { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+  .junction-wrap { background: #020617; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+  .signal-box { display: inline-block; text-align: center; margin: 0 10px; }
+  .signal-box .lbl { font-size: 12px; color: #94a3b8; letter-spacing: 1px; margin-bottom: 6px; }
+  .lamp { width: 44px; height: 44px; border-radius: 50%; background: #1e293b; margin: 4px auto; border: 2px solid #334155; transition: all .15s; }
+  .lamp.red.on { background: #ef4444; box-shadow: 0 0 22px #ef4444; }
+  .lamp.yellow.on { background: #f59e0b; box-shadow: 0 0 22px #f59e0b; }
+  .lamp.green.on { background: #22c55e; box-shadow: 0 0 22px #22c55e; }
+  .road { color: #cbd5e1; font-weight: bold; text-align: center; margin-top: 8px; }
+  .cross-title { text-align: center; color: #64748b; font-size: 13px; margin: 10px 0 4px; letter-spacing: 2px; }
+  .controls { text-align: center; margin: 18px 0 6px; }
+  button.ctl { background: #0284c7; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 15px; margin: 0 4px; }
+  button.ctl.sec { background: #334155; }
+  input[type=range] { width: 200px; vertical-align: middle; }
+  .readout { background: #020617; border: 1px solid #334155; border-radius: 12px; padding: 16px 20px; min-width: 320px; font-family: Consolas, monospace; }
+  .readout h3 { color: #38bdf8; margin-top: 0; font-size: 15px; }
+  .readout table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .readout td { padding: 4px 6px; border-bottom: 1px solid #1e293b; }
+  .readout td:first-child { color: #94a3b8; width: 45%; }
+  .val { color: #facc15; font-weight: bold; }
+  .note { background: #1e293b; border-left: 4px solid #38bdf8; padding: 12px 16px; border-radius: 0 8px 8px 0; max-width: 880px; margin: 18px auto; font-size: 14px; line-height: 1.6; color: #cbd5e1; }
+  .note b { color: #7dd3fc; }
+  canvas { background: #020617; border: 1px solid #334155; border-radius: 12px; max-width: 100%; }
+  .wave-title { color: #38bdf8; text-align: center; margin: 22px 0 8px; }
+  code { background: #1e293b; padding: 1px 6px; border-radius: 4px; color: #facc15; }
+</style>
+</head>
+<body>
+<h1>🚦 Traffic Light Controller — Live Simulation</h1>
+<div class="sub">VLSI Minor Project 01 (UNLOX) · Simulated with <b>Icarus Verilog</b> from the real Verilog RTL · Timer part has 6 states (S0–S5), Sensor part has 4 states (S0–S3)</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('timer',this)">⏱️ Part A — Timer-Based</button>
+  <button class="tab-btn" onclick="showTab('sensor',this)">📡 Part B — Sensor-Based</button>
+</div>
+
+<!-- ================= TIMER PANEL ================= -->
+<div id="panel-timer" class="panel active">
+  <div class="layout">
+    <div class="junction-wrap">
+      <div class="cross-title">— ROAD 1 (MAIN) —</div>
+      <div style="text-align:center">
+        <div class="signal-box"><div class="lbl">RED</div><div class="lamp red" id="t1-red"></div></div>
+        <div class="signal-box"><div class="lbl">YELLOW</div><div class="lamp yellow" id="t1-yellow"></div></div>
+        <div class="signal-box"><div class="lbl">GREEN</div><div class="lamp green" id="t1-green"></div></div>
+      </div>
+      <div class="road">TL1 · lights[5:3]</div>
+      <div class="cross-title">— ROAD 2 (SIDE) —</div>
+      <div style="text-align:center">
+        <div class="signal-box"><div class="lbl">RED</div><div class="lamp red" id="t2-red"></div></div>
+        <div class="signal-box"><div class="lbl">YELLOW</div><div class="lamp yellow" id="t2-yellow"></div></div>
+        <div class="signal-box"><div class="lbl">GREEN</div><div class="lamp green" id="t2-green"></div></div>
+      </div>
+      <div class="road">TL2 · lights[2:0]</div>
+    </div>
+    <div class="readout">
+      <h3>RTL Values (live)</h3>
+      <table>
+        <tr><td>time</td><td class="val" id="t-time">0 ns</td></tr>
+        <tr><td>clr</td><td class="val" id="t-clr">1</td></tr>
+        <tr><td>state</td><td class="val" id="t-state">S0 (000)</td></tr>
+        <tr><td>count</td><td class="val" id="t-count">0</td></tr>
+        <tr><td>lights[5:0]</td><td class="val" id="t-lights">100001</td></tr>
+        <tr><td>TL1</td><td class="val" id="t-tl1">Red</td></tr>
+        <tr><td>TL2</td><td class="val" id="t-tl2">Green</td></tr>
+      </table>
+      <p style="color:#94a3b8;font-size:13px;line-height:1.6">Sequence repeats automatically:<br>
+      <code>S0</code> Red/Green 15 cycles → <code>S1</code> Red/Yellow 3 → <code>S2</code> Red/Red 3 → <code>S3</code> Green/Red 15 → <code>S4</code> Yellow/Red 3 → <code>S5</code> Red/Red 3 → back to S0.</p>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="ctl" id="t-play" onclick="toggleTimer()">▶ Play</button>
+    <button class="ctl sec" onclick="resetTimer()">⟲ Reset (clr)</button>
+    <label style="color:#94a3b8;font-size:14px">Speed <input type="range" id="t-speed" min="1" max="100" value="30"></label>
+  </div>
+  <h3 class="wave-title">Timer Waveform (from real Icarus VCD — lights[5:0], clk, clr, count, state)</h3>
+  <div style="text-align:center"><img id="timer-wave-img" src="wave_timer.png" style="max-width:100%;border:1px solid #334155;border-radius:12px" alt="Timer waveform"></div>
+</div>
+
+<!-- ================= SENSOR PANEL ================= -->
+<div id="panel-sensor" class="panel">
+  <div class="layout">
+    <div class="junction-wrap">
+      <div class="cross-title">— ROAD 1 (MAIN) —</div>
+      <div style="text-align:center">
+        <div class="signal-box"><div class="lbl">RED</div><div class="lamp red" id="s1-red"></div></div>
+        <div class="signal-box"><div class="lbl">YELLOW</div><div class="lamp yellow" id="s1-yellow"></div></div>
+        <div class="signal-box"><div class="lbl">GREEN</div><div class="lamp green" id="s1-green"></div></div>
+      </div>
+      <div class="road">TL1</div>
+      <div class="cross-title">— ROAD 2 (SIDE) —</div>
+      <div style="text-align:center">
+        <div class="signal-box"><div class="lbl">RED</div><div class="lamp red" id="s2-red"></div></div>
+        <div class="signal-box"><div class="lbl">YELLOW</div><div class="lamp yellow" id="s2-yellow"></div></div>
+        <div class="signal-box"><div class="lbl">GREEN</div><div class="lamp green" id="s2-green"></div></div>
+      </div>
+      <div class="road">TL2</div>
+    </div>
+    <div class="readout">
+      <h3>RTL Values (live)</h3>
+      <table>
+        <tr><td>time</td><td class="val" id="s-time">0 ns</td></tr>
+        <tr><td>SNS1 (vehicle on R1)</td><td class="val" id="s-sns1">0</td></tr>
+        <tr><td>SNS2 (vehicle on R2)</td><td class="val" id="s-sns2">0</td></tr>
+        <tr><td>state</td><td class="val" id="s-state">S0 (00)</td></tr>
+        <tr><td>TL1</td><td class="val" id="s-tl1">Green (00)</td></tr>
+        <tr><td>TL2</td><td class="val" id="s-tl2">Red (10)</td></tr>
+      </table>
+      <p style="color:#94a3b8;font-size:13px;line-height:1.6">This part has <b>no timer</b>. Press the sensor buttons below like real road sensors — the FSM switches roads on demand via the Yellow state.</p>
+      <div style="margin-top:10px">
+        <button class="ctl sec" id="btn-sns2" onclick="setSensor(2)">🚗 Vehicle on Road 2 (SNS2)</button>
+        <button class="ctl sec" id="btn-sns1" onclick="setSensor(1)">🚗 Vehicle on Road 1 (SNS1)</button>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="ctl" id="s-play" onclick="toggleSensor()">▶ Play Demo Sequence</button>
+    <button class="ctl sec" onclick="resetSensor()">⟲ Reset (clr)</button>
+    <label style="color:#94a3b8;font-size:14px">Speed <input type="range" id="s-speed" min="1" max="100" value="30"></label>
+  </div>
+  <h3 class="wave-title">Sensor Waveform (from real Icarus VCD — SNS1, SNS2, TL1, TL2, clk, clr)</h3>
+  <div style="text-align:center"><img id="sensor-wave-img" src="wave_sensor.png" style="max-width:100%;border:1px solid #334155;border-radius:12px" alt="Sensor waveform"></div>
+</div>
+
+<div class="note">
+  <b>For viva / report:</b> Timer version changes lights after a fixed count (SEC5 = 15 cycles, SEC1 = 3 cycles) — simple but wastes green time when no vehicle waits. Sensor version reacts only when SNS1/SNS2 is asserted — saves time and fuel, at the cost of sensor hardware. Encodings: Timer <code>lights[5:3]=TL1, lights[2:0]=TL2</code> (1 = lamp ON); Sensor <code>green=00, yellow=01, red=10</code>. Both use asynchronous active-high reset <code>clr</code> which forces state S0.
+</div>
+
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+function lamp(id, on) { document.getElementById(id).classList.toggle('on', !!on); }
+function setLamps(pfx, tl1, tl2, names) {
+  // names = {red:'Red', yellow:'Yellow', green:'Green'} mapping from code meaning handled by caller
+  lamp(pfx+'1-red', tl1 === names.red);
+  lamp(pfx+'1-yellow', tl1 === names.yellow);
+  lamp(pfx+'1-green', tl1 === names.green);
+  lamp(pfx+'2-red', tl2 === names.red);
+  lamp(pfx+'2-yellow', tl2 === names.yellow);
+  lamp(pfx+'2-green', tl2 === names.green);
+}
+
+/* ---------- TIMER (exact RTL behaviour) ---------- */
+const T_STATES = [
+  { s:'S0 (000)', lights:'100001', tl1:'Red', tl2:'Green', dur:15, countMax:15 },
+  { s:'S1 (001)', lights:'100010', tl1:'Red', tl2:'Yellow', dur:3, countMax:3 },
+  { s:'S2 (010)', lights:'100100', tl1:'Red', tl2:'Red', dur:3, countMax:3 },
+  { s:'S3 (011)', lights:'001100', tl1:'Green', tl2:'Red', dur:15, countMax:15 },
+  { s:'S4 (100)', lights:'010100', tl1:'Yellow', tl2:'Red', dur:3, countMax:3 },
+  { s:'S5 (101)', lights:'100100', tl1:'Red', tl2:'Red', dur:3, countMax:3 },
+];
+let tIdx = 0, tCount = 0, tTime = 0, tPlaying = false, tTimer = null;
+function renderTimer() {
+  const st = T_STATES[tIdx];
+  setLamps('t', st.tl1, st.tl2, {red:'Red', yellow:'Yellow', green:'Green'});
+  document.getElementById('t-time').textContent = tTime + ' ns';
+  document.getElementById('t-clr').textContent = (tTime < 25) ? '1 (reset)' : '0';
+  document.getElementById('t-state').textContent = st.s;
+  document.getElementById('t-count').textContent = tCount + ' (max ' + st.countMax + ')';
+  document.getElementById('t-lights').textContent = st.lights;
+  document.getElementById('t-tl1').textContent = st.tl1 + ' ' + st.lights.slice(0,3);
+  document.getElementById('t-tl2').textContent = st.tl2 + ' ' + st.lights.slice(3);
+}
+function stepTimer() {
+  tTime += 20;
+  if (tCount < T_STATES[tIdx].countMax) { tCount++; }
+  else { tIdx = (tIdx + 1) % 6; tCount = 0; }
+  renderTimer();
+}
+function toggleTimer() {
+  tPlaying = !tPlaying;
+  document.getElementById('t-play').textContent = tPlaying ? '⏸ Pause' : '▶ Play';
+  if (tPlaying) { tTimer = setInterval(stepTimer, 220 - document.getElementById('t-speed').value * 2); }
+  else { clearInterval(tTimer); }
+}
+document.getElementById('t-speed').addEventListener('input', function(){ if (tPlaying){ clearInterval(tTimer); tTimer = setInterval(stepTimer, 220 - this.value*2); }});
+function resetTimer() { tIdx = 0; tCount = 0; tTime = 0; renderTimer(); }
+
+/* ---------- SENSOR (exact RTL behaviour: S0 -SNS2-> S1 -> S2 -SNS1-> S3 -> S0) ---------- */
+const S_NAMES = { '00':'Green', '01':'Yellow', '10':'Red' };
+const S_OUT = { 0:['00','10'], 1:['01','10'], 2:['10','00'], 3:['10','01'] }; // TL1, TL2 per state
+let sState = 0, sSNS1 = 0, sSNS2 = 0, sTime = 0, sPlaying = false, sTimer = null, sDemoStep = 0;
+function renderSensor() {
+  const [tl1, tl2] = S_OUT[sState];
+  setLamps('s', S_NAMES[tl1], S_NAMES[tl2], {red:'Red', yellow:'Yellow', green:'Green'});
+  document.getElementById('s-time').textContent = sTime + ' ns';
+  document.getElementById('s-sns1').textContent = sSNS1;
+  document.getElementById('s-sns2').textContent = sSNS2;
+  document.getElementById('s-state').textContent = 'S' + sState + ' (0' + sState + ')';
+  document.getElementById('s-tl1').textContent = S_NAMES[tl1] + ' (' + tl1 + ')';
+  document.getElementById('s-tl2').textContent = S_NAMES[tl2] + ' (' + tl2 + ')';
+}
+function sensorClock() {
+  // one posedge clk: state <= nextstate (exactly as RTL)
+  if (sState === 0) sState = sSNS2 ? 1 : 0;
+  else if (sState === 1) sState = 2;
+  else if (sState === 2) sState = sSNS1 ? 3 : 2;
+  else sState = 0;
+  sTime += 10;
+  renderSensor();
+}
+function setSensor(which) {
+  if (which === 2) { sSNS2 = sSNS2 ? 0 : 1; }
+  else { sSNS1 = sSNS1 ? 0 : 1; }
+  sensorClock();
+}
+const S_DEMO = [
+  function(){ sSNS1 = 0; sSNS2 = 0; },
+  function(){ sSNS1 = 0; sSNS2 = 1; },
+  function(){ sSNS1 = 0; sSNS2 = 0; },
+  function(){ sSNS1 = 1; sSNS2 = 0; },
+  function(){ sSNS1 = 0; sSNS2 = 0; },
+  function(){ sSNS1 = 0; sSNS2 = 1; },
+];
+function stepSensor() {
+  if (sTime % 200 === 0) { S_DEMO[sDemoStep % S_DEMO.length](); sDemoStep++; }
+  sensorClock();
+}
+function toggleSensor() {
+  sPlaying = !sPlaying;
+  document.getElementById('s-play').textContent = sPlaying ? '⏸ Pause' : '▶ Play Demo Sequence';
+  if (sPlaying) { sTimer = setInterval(stepSensor, 220 - document.getElementById('s-speed').value * 2); }
+  else { clearInterval(sTimer); }
+}
+document.getElementById('s-speed').addEventListener('input', function(){ if (sPlaying){ clearInterval(sTimer); sTimer = setInterval(stepSensor, 220 - this.value*2); }});
+function resetSensor() { sState = 0; sSNS1 = 0; sSNS2 = 0; sTime = 0; sDemoStep = 0; renderSensor(); }
+
+renderTimer();
+renderSensor();
+</script>
+</body>
+</html>
